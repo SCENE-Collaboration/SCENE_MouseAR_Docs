@@ -36,7 +36,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -55,7 +55,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -485,6 +485,7 @@
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#automated-population-cron">Automated Population (Cron)</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#install-the-cron-job-one-time-on-the-server">Install the cron job (one-time, on the server)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-automated-sync-between-servers">(Optional) Automated sync between servers</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-remove-or-test-the-cron-job">Inspect, remove, or test the cron job</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#logs">Logs</a></li>
 </ul>
@@ -604,6 +605,7 @@ python<span class="w"> </span>populate.py
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">cd</span></code>s into <code class="docutils literal notranslate"><span class="pre">$DJ_PIPELINE_DIR</span></code> (read from the cron command env var).</p></li>
 <li><p>Runs <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">compose</span> <span class="pre">up</span> <span class="pre">-d</span> <span class="pre">client</span></code> (no-op if already running).</p></li>
+<li><p>(Optional, skipped by default) Inside the container, runs <code class="docutils literal notranslate"><span class="pre">utils/sync_MLab_base_schemas.py</span></code> against <code class="docutils literal notranslate"><span class="pre">utils/dj_server2.json</span></code>, <code class="docutils literal notranslate"><span class="pre">utils/dj_server3.json</span></code>, <code class="docutils literal notranslate"><span class="pre">--pull</span></code> (warns on failure).</p></li>
 <li><p>Inside the container, runs <code class="docutils literal notranslate"><span class="pre">populate_base</span></code> (from <code class="docutils literal notranslate"><span class="pre">base_schemas</span></code>) against
 <code class="docutils literal notranslate"><span class="pre">$RAW_DATA_PATH/mice_metadata</span></code>.</p></li>
 <li><p>Inside the container, runs <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">populate.py</span></code>, which also calls
@@ -628,6 +630,12 @@ unset, creates <code class="docutils literal notranslate"><span class="pre">$DJ_
 </div>
 <p>Schedule: <strong>2 AM local time, daily.</strong> To change the time, edit the <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">2</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">*</span></code>
 prefix in <code class="docutils literal notranslate"><span class="pre">dj_pipeline/Makefile</span></code>’s <code class="docutils literal notranslate"><span class="pre">add-cron</span></code> target and re-run.</p>
+</section>
+<section id="optional-automated-sync-between-servers">
+<h3>(Optional) Automated sync between servers<a class="headerlink" href="#optional-automated-sync-between-servers" title="Link to this heading">#</a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">dj_pipeline/.env</span></code> variable <code class="docutils literal notranslate"><span class="pre">SYNC_BASE_SCHEMAS=False</span></code> skips step 3 by default.</p>
+<p>If <code class="docutils literal notranslate"><span class="pre">SYNC_BASE_SCHEMAS=True</span></code>, the cron job includes an automatic sync between given servers. It requires the DataJoint config files of the local server <code class="docutils literal notranslate"><span class="pre">dj_pipeline/utils/dj_server2.json</span></code> and the shared server <code class="docutils literal notranslate"><span class="pre">dj_pipeline/utils/dj_server3.json</span></code>. Create them following the <code class="docutils literal notranslate"><span class="pre">datajoint.json.example</span></code> template by specifying the host, port, user and password. <strong>As these contain credentials, make sure they are in .gitignore.</strong></p>
+<p>If they are missing, the cron logs a warning and skips the sync.</p>
 </section>
 <section id="inspect-remove-or-test-the-cron-job">
 <h3>Inspect, remove, or test the cron job<a class="headerlink" href="#inspect-remove-or-test-the-cron-job" title="Link to this heading">#</a></h3>
@@ -829,6 +837,7 @@ python<span class="w"> </span>manual_populate.py
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#automated-population-cron">Automated Population (Cron)</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#install-the-cron-job-one-time-on-the-server">Install the cron job (one-time, on the server)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-automated-sync-between-servers">(Optional) Automated sync between servers</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#inspect-remove-or-test-the-cron-job">Inspect, remove, or test the cron job</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#logs">Logs</a></li>
 </ul>

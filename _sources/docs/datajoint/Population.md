@@ -110,9 +110,10 @@ The pipeline can run automatically via a cron job that wraps
 
 1. `cd`s into `$DJ_PIPELINE_DIR` (read from the cron command env var).
 2. Runs `docker compose up -d client` (no-op if already running).
-3. Inside the container, runs `populate_base` (from `base_schemas`) against
+3. (Optional, skipped by default) Inside the container, runs `utils/sync_MLab_base_schemas.py` against `utils/dj_server2.json`, `utils/dj_server3.json`, `--pull` (warns on failure).
+4. Inside the container, runs `populate_base` (from `base_schemas`) against
    `$RAW_DATA_PATH/mice_metadata`.
-4. Inside the container, runs `python populate.py`, which also calls
+5. Inside the container, runs `python populate.py`, which also calls
    `post_populate.py` and sends the summary email (see
    [Schema_SummaryEmail § Email Delivery](Schema_SummaryEmail.md#email-delivery)).
 
@@ -138,6 +139,14 @@ unset, creates `$DJ_PIPELINE_DIR/logs/`, and writes a crontab line:
 
 Schedule: **2 AM local time, daily.** To change the time, edit the `0 2 * * *`
 prefix in `dj_pipeline/Makefile`'s `add-cron` target and re-run.
+
+### (Optional) Automated sync between servers
+
+The `dj_pipeline/.env` variable `SYNC_BASE_SCHEMAS=False` skips step 3 by default.
+
+If `SYNC_BASE_SCHEMAS=True`, the cron job includes an automatic sync between given servers. It requires the DataJoint config files of the local server `dj_pipeline/utils/dj_server2.json` and the shared server `dj_pipeline/utils/dj_server3.json`. Create them following the `datajoint.json.example` template by specifying the host, port, user and password. **As these contain credentials, make sure they are in .gitignore.**
+
+If they are missing, the cron logs a warning and skips the sync.
 
 ### Inspect, remove, or test the cron job
 

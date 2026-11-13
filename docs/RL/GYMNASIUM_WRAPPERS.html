@@ -36,7 +36,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -55,7 +55,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -1081,6 +1081,43 @@ starting one.</p>
 <code class="docutils literal notranslate"><span class="pre">SCENE_UNITY_ENV_PATH</span></code> points to a build; see the repository README. The test that compares a
 session file with its DataJoint copy also needs the database connection described under
 <a class="reference internal" href="#recorded-sessions"><span class="xref myst">Recorded sessions</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">tests/unity/</span></code> plays scripted games in a real build: seeded goal-free hockey sessions
+(<code class="docutils literal notranslate"><span class="pre">bandstage3</span></code>, <code class="docutils literal notranslate"><span class="pre">taskB</span></code>) whose episodes each end in a known outcome (band hit, overshoot,
+no contact, timeout), and a second identical run that must match bit for bit.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>UnityAR/build.sh<span class="w">                    </span><span class="c1"># command-line player build; fails on compile errors</span>
+<span class="nv">SCENE_UNITY_ENV_PATH</span><span class="o">=</span>UnityAR/Builds/MouseAR.x86_64<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>dev<span class="w"> </span>--extra<span class="w"> </span>rl<span class="w"> </span>pytest<span class="w"> </span>tests/unity
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">tests/unity/test_rendering.py</span></code> checks the picture on the screen: it plays trials with
+graphics on a private virtual display (Xvfb, software OpenGL - nothing opens on the desktop),
+grabs the player window at fixed moments and looks for each stimulus where the telemetry
+puts it: arena walls, virtual mouse, init zone, pucks and their cue patterns, the green
+reward flash and the overshoot noise. Regions are judged by brightness and texture, not
+against reference images. The grabs are saved under <code class="docutils literal notranslate"><span class="pre">SCENE_UNITY_TRACE_DIR/frames</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">compare_traces</span></code> reports how many pixels differ between two runs (the photodiode square and
+the wall-clock-timed flash and noise always can).</p>
+<p>To compare two builds (another Unity version, a physics change, Linux against Windows),
+save each one’s traces and diff them:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">UNITY_VERSION</span><span class="o">=</span><span class="m">6000</span>.0.57f1<span class="w"> </span>UnityAR/build.sh<span class="w">   </span><span class="c1"># builds a copy of the project with that editor</span>
+<span class="nv">SCENE_UNITY_TRACE_DIR</span><span class="o">=</span>unity-traces/project<span class="w"> </span><span class="nv">SCENE_UNITY_ENV_PATH</span><span class="o">=</span>UnityAR/Builds/MouseAR.x86_64<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>dev<span class="w"> </span>--extra<span class="w"> </span>rl<span class="w"> </span>pytest<span class="w"> </span>tests/unity
+<span class="nv">SCENE_UNITY_TRACE_DIR</span><span class="o">=</span>unity-traces/u6<span class="w"> </span><span class="nv">SCENE_UNITY_ENV_PATH</span><span class="o">=</span>UnityAR/Builds/6000.0.57f1/MouseAR.x86_64<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>dev<span class="w"> </span>--extra<span class="w"> </span>rl<span class="w"> </span>pytest<span class="w"> </span>tests/unity
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>tests.unity.compare_traces<span class="w"> </span>unity-traces/project<span class="w"> </span>unity-traces/u6<span class="w"> </span>--require<span class="w"> </span>outcomes
+</pre></div>
+</div>
+<p>It prints, per episode, the outcome, length, final displacement, the first step that differs
+and the largest observation difference. <code class="docutils literal notranslate"><span class="pre">--require</span> <span class="pre">identical</span></code> (the default) fails on any
+difference; <code class="docutils literal notranslate"><span class="pre">--require</span> <span class="pre">outcomes</span></code> only when an episode ends differently, which is what to
+expect across Unity versions (2022.3 and 6000.0 agree until the first puck contact).</p>
+<p>CI does both on a GitHub-hosted runner (<code class="docutils literal notranslate"><span class="pre">.github/workflows/unity-tests.yml</span></code>), building the
+player in GameCI’s editor image. The workflow runs on manual dispatch only
+(<code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">workflow</span> <span class="pre">run</span> <span class="pre">unity-tests.yml</span> <span class="pre">--ref</span> <span class="pre">&lt;branch&gt;</span></code>); a run with a <code class="docutils literal notranslate"><span class="pre">unity_version</span></code> also builds
+with that editor and reports the comparison. A reproducible
+run needs <code class="docutils literal notranslate"><span class="pre">random_seed</span></code> (Unity’s seed), a seeded <code class="docutils literal notranslate"><span class="pre">random</span></code> module (the rules scheduler draws
+from it) and <code class="docutils literal notranslate"><span class="pre">capture_frame_rate</span></code>: the episode clocks run on frame time, so without a fixed
+frame rate the physics step a deadline expires on varies by a step between runs.</p>
 </section>
 </section>
 </section>

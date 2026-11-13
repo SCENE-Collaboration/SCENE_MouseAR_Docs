@@ -518,3 +518,47 @@ The Unity-backed replay tests (`tests/rl/test_hockey_replay_integration.py`) run
 `SCENE_UNITY_ENV_PATH` points to a build; see the repository README. The test that compares a
 session file with its DataJoint copy also needs the database connection described under
 [Recorded sessions](#recorded-sessions).
+
+`tests/unity/` plays scripted games in a real build: seeded goal-free hockey sessions
+(`bandstage3`, `taskB`) whose episodes each end in a known outcome (band hit, overshoot,
+no contact, timeout), and a second identical run that must match bit for bit.
+
+```bash
+UnityAR/build.sh                    # command-line player build; fails on compile errors
+SCENE_UNITY_ENV_PATH=UnityAR/Builds/MouseAR.x86_64 \
+    uv run --extra dev --extra rl pytest tests/unity
+```
+
+`tests/unity/test_rendering.py` checks the picture on the screen: it plays trials with
+graphics on a private virtual display (Xvfb, software OpenGL - nothing opens on the desktop),
+grabs the player window at fixed moments and looks for each stimulus where the telemetry
+puts it: arena walls, virtual mouse, init zone, pucks and their cue patterns, the green
+reward flash and the overshoot noise. Regions are judged by brightness and texture, not
+against reference images. The grabs are saved under `SCENE_UNITY_TRACE_DIR/frames`, and
+`compare_traces` reports how many pixels differ between two runs (the photodiode square and
+the wall-clock-timed flash and noise always can).
+
+To compare two builds (another Unity version, a physics change, Linux against Windows),
+save each one's traces and diff them:
+
+```bash
+UNITY_VERSION=6000.0.57f1 UnityAR/build.sh   # builds a copy of the project with that editor
+SCENE_UNITY_TRACE_DIR=unity-traces/project SCENE_UNITY_ENV_PATH=UnityAR/Builds/MouseAR.x86_64 \
+    uv run --extra dev --extra rl pytest tests/unity
+SCENE_UNITY_TRACE_DIR=unity-traces/u6 SCENE_UNITY_ENV_PATH=UnityAR/Builds/6000.0.57f1/MouseAR.x86_64 \
+    uv run --extra dev --extra rl pytest tests/unity
+uv run python -m tests.unity.compare_traces unity-traces/project unity-traces/u6 --require outcomes
+```
+
+It prints, per episode, the outcome, length, final displacement, the first step that differs
+and the largest observation difference. `--require identical` (the default) fails on any
+difference; `--require outcomes` only when an episode ends differently, which is what to
+expect across Unity versions (2022.3 and 6000.0 agree until the first puck contact).
+
+CI does both on a GitHub-hosted runner (`.github/workflows/unity-tests.yml`), building the
+player in GameCI's editor image. The workflow runs on manual dispatch only
+(`gh workflow run unity-tests.yml --ref <branch>`); a run with a `unity_version` also builds
+with that editor and reports the comparison. A reproducible
+run needs `random_seed` (Unity's seed), a seeded `random` module (the rules scheduler draws
+from it) and `capture_frame_rate`: the episode clocks run on frame time, so without a fixed
+frame rate the physics step a deadline expires on varies by a step between runs.
