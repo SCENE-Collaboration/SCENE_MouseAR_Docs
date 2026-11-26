@@ -278,6 +278,7 @@
 <li class="toctree-l1"><a class="reference internal" href="Schema_Video.html">Schema - Video</a></li>
 <li class="toctree-l1"><a class="reference internal" href="Schema_DLCLive.html">Schema - DLC Live</a></li>
 <li class="toctree-l1"><a class="reference internal" href="Schema_ScreenSync.html">Schema - Screen Sync</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Schema_NPSync.html">Schema - Neuropixels Sync</a></li>
 </ul>
 
     </div>
@@ -526,6 +527,11 @@
 </li>
 <li><p><strong>Environment</strong>: reads from <code class="docutils literal notranslate"><span class="pre">.env</span></code>; sets <code class="docutils literal notranslate"><span class="pre">RAW_DATA_PATH</span></code>, <code class="docutils literal notranslate"><span class="pre">VIDEO_PATH</span></code>, <code class="docutils literal notranslate"><span class="pre">DLC_DATA_PATH</span></code>, <code class="docutils literal notranslate"><span class="pre">TAG</span></code></p></li>
 </ul>
+<p>For optional Neuropixels synchronization, set <code class="docutils literal notranslate"><span class="pre">NP_PIPELINE_SRC_PATH</span></code> to the host
+checkout and <code class="docutils literal notranslate"><span class="pre">INCLUDE_NP_SYNC=True</span></code> in <code class="docutils literal notranslate"><span class="pre">.env</span></code>. Compose mounts that checkout
+read-only at <code class="docutils literal notranslate"><span class="pre">/opt/np_pipeline</span></code> and exposes its <code class="docutils literal notranslate"><span class="pre">src</span></code> directory on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>.
+See the <a class="reference internal" href="Schema_NPSync.html#docker"><span class="std std-ref">NP sync Docker setup</span></a> for build/restart commands
+and the separate raw-file mount needed for one-off DAQ recovery.</p>
 </section>
 </section>
 <hr class="docutils" />

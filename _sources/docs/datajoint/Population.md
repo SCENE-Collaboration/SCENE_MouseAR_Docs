@@ -103,6 +103,15 @@ Remaps all DLC pose arrays from the DLC processing frame grid to the full video 
 
 ---
 
+## Optional Neuropixels Synchronization
+
+Set `INCLUDE_NP_SYNC=True` to run `BarcodeSync.populate()` after the behavioral
+tables in standard population. This requires the NP pipeline and confirmed
+session links; it is disabled by default.
+`NP_SYNC_PARAMSET_ID` selects one registered parameter set for the run (default `0`). See the
+[Neuropixels synchronization guide](Schema_NPSync.md) for prerequisites,
+standalone population, and quality checks.
+
 ## Automated Population (Cron)
 
 The pipeline can run automatically via a cron job that wraps

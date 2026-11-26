@@ -278,6 +278,7 @@
 <li class="toctree-l1"><a class="reference internal" href="Schema_Video.html">Schema - Video</a></li>
 <li class="toctree-l1"><a class="reference internal" href="Schema_DLCLive.html">Schema - DLC Live</a></li>
 <li class="toctree-l1"><a class="reference internal" href="Schema_ScreenSync.html">Schema - Screen Sync</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Schema_NPSync.html">Schema - Neuropixels Sync</a></li>
 </ul>
 
     </div>
@@ -483,6 +484,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#step-9-sync-dlc-to-video-frame-grid">Step 9 — Sync DLC to video frame grid</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-neuropixels-synchronization">Optional Neuropixels Synchronization</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#automated-population-cron">Automated Population (Cron)</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#install-the-cron-job-one-time-on-the-server">Install the cron job (one-time, on the server)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-automated-sync-between-servers">(Optional) Automated sync between servers</a></li>
@@ -598,6 +600,15 @@ python<span class="w"> </span>populate.py
 </section>
 </section>
 <hr class="docutils" />
+<section id="optional-neuropixels-synchronization">
+<h2>Optional Neuropixels Synchronization<a class="headerlink" href="#optional-neuropixels-synchronization" title="Link to this heading">#</a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">INCLUDE_NP_SYNC=True</span></code> to run <code class="docutils literal notranslate"><span class="pre">BarcodeSync.populate()</span></code> after the behavioral
+tables in standard population. This requires the NP pipeline and confirmed
+session links; it is disabled by default.
+<code class="docutils literal notranslate"><span class="pre">NP_SYNC_PARAMSET_ID</span></code> selects one registered parameter set for the run (default <code class="docutils literal notranslate"><span class="pre">0</span></code>). See the
+<a class="reference internal" href="Schema_NPSync.html"><span class="std std-doc">Neuropixels synchronization guide</span></a> for prerequisites,
+standalone population, and quality checks.</p>
+</section>
 <section id="automated-population-cron">
 <h2>Automated Population (Cron)<a class="headerlink" href="#automated-population-cron" title="Link to this heading">#</a></h2>
 <p>The pipeline can run automatically via a cron job that wraps
@@ -835,6 +846,7 @@ python<span class="w"> </span>manual_populate.py
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#step-9-sync-dlc-to-video-frame-grid">Step 9 — Sync DLC to video frame grid</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-neuropixels-synchronization">Optional Neuropixels Synchronization</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#automated-population-cron">Automated Population (Cron)</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#install-the-cron-job-one-time-on-the-server">Install the cron job (one-time, on the server)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-automated-sync-between-servers">(Optional) Automated sync between servers</a></li>

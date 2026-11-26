@@ -63,6 +63,7 @@ diagram.save('ERD.png')
 | [mousear_video](Schema_Video.md) | Video | MP4 metadata, frame timestamps, step↔frame synchronization |
 | [mousear_dlc_live](Schema_DLCLive.md) | Pose | DeepLabCutLive! pose estimates, synchronized to video frames |
 | [mousear_screen_sync](Schema_ScreenSync.md) | Sync QC | TTL barcode detection; validates hardware timing alignment |
+| [mousear_np_sync](Schema_NPSync.md) | Neural sync | Optional barcode alignment between MouseAR task time and each Neuropixels probe |
 | [mousear_summary_email](Schema_SummaryEmail.md) | Summary | Composite diagnostic figure and text summary per session |
 
 ## Population Flow

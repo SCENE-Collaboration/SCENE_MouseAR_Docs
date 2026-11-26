@@ -31,6 +31,12 @@ The root password is set via `MYSQL_ROOT_PASSWORD` in `dj_pipeline/.env`.
   - `${DATA_MOUNT}` → `/data/hockey_test` (raw data)
 - **Environment**: reads from `.env`; sets `RAW_DATA_PATH`, `VIDEO_PATH`, `DLC_DATA_PATH`, `TAG`
 
+For optional Neuropixels synchronization, set `NP_PIPELINE_SRC_PATH` to the host
+checkout and `INCLUDE_NP_SYNC=True` in `.env`. Compose mounts that checkout
+read-only at `/opt/np_pipeline` and exposes its `src` directory on `PYTHONPATH`.
+See the [NP sync Docker setup](Schema_NPSync.md#docker) for build/restart commands
+and the separate raw-file mount needed for one-off DAQ recovery.
+
 ---
 
 ## Makefile Targets
