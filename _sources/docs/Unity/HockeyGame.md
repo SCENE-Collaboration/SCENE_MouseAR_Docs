@@ -38,7 +38,7 @@ The Hockey Game is a floor-based navigation task in which the mouse (tracked via
 |--------|------|
 | `KvManagersDirector` | Singleton KV router: Python → managers/spawners and Unity → Python |
 | `KvChannel` | ML-Agents side channel for bidirectional string key-value transport |
-| `PlayerContactFlag` | Collision detector added to the puck — exposes `IsContact` bool (true while DlcAgent is touching) |
+| `PlayerContactFlag` | Collision detector added to the puck — exposes `IsContact` bool (true from the first step DlcAgent pushes the puck until the collision pair closes) |
 | `TargetKillOnArea` | Destroys puck on `TargetArea` overlap → signals success |
 | `TargetKillOnDistance` | Destroys puck after exceeding cumulative travel limit |
 | `ContainmentInBoxVolume` | Clamps puck inside arena with elastic bounce |
@@ -290,6 +290,31 @@ has drained during the ITI. Forcing a respawn would fire mid-ITI.
 | `push_gain_resample` | int | 0 = draw κ once per trial, 1 = redraw on every push onset (Task B) |
 | `push_gain_min` / `push_gain_max` | float | Clamp applied to every sampled gain |
 
+*Puck freeze probe.* Set `hockeyFloor.puck_freeze_ms` to a positive minimum hold time in
+milliseconds. Set it to 0 to disable the probe. `hockeyFloor.puck_freeze_index` selects a
+zero-based spawn slot, defaulting to 0. Both values are read at spawn. In Task B, slot and
+reward role vary independently, so use the role telemetry when analyzing probes by role.
+
+On the selected puck's first player contact, Unity removes motion from the triggering physics
+step and fixes the puck's pose. A contact starts at the first touch (`PlayerContactFlag`, see
+below), so a collision pair that opens at a distance and never touches does not freeze the puck. The collider stays active. The freeze lasts for the requested
+time rounded up to a physics step, and continues until player contact ends if necessary to
+avoid an overlap-driven launch, but at most `PushGain.freezeMaxExtraHoldMs` (5 s) past the
+requested time; then it is released with the avatar still in contact. The avatar follows the
+tracked animal and is not blocked by the frozen puck, so it can move into it. Use the recorded
+`puck_freeze_start` / `puck_freeze_end` times, not the requested time, as the freeze actually
+applied. Later pushes use the normal physics. During the freeze,
+contact is still reported and the push impulse contributed by frozen physics steps is zero.
+The freeze requires KV reporting. Unity cancels an armed freeze if reporting is off at spawn
+or at first contact, so the data never misses a freeze the animal experienced. A freeze already
+in progress still releases if reporting stops, but its end event is then not recorded.
+
+Select `taskCFreeze` in `hockey_goalfree.game.toml` for the pilot. The first trial uses
+ordinary physics. Each subsequent trial has a 10% chance of a freeze with a 1 s minimum, which blocks
+interaction for an observable time rather than a single brief push. This
+draw is independent of Task C's 10% size–gain reversal, so about 1% of trials receive both
+assignments. Use both draw labels when selecting controls and freeze trials for analysis.
+
 *Texture cue* (`PuckAppearance.cs`) — all patterns render at the **same mean luminance**, so
 the cue is never confounded with brightness. Colours are solved from the pattern's area
 fraction; `puck_cue_contrast` is clamped so neither colour leaves [0,1].
@@ -400,12 +425,15 @@ Unity sends data back to Python via the **same `KvChannel`** (bidirectional). Py
 | `hockey.player_contact` | `"1"` or `"0"` | Edge-triggered for **puck 0**: `"1"` when DlcAgent first touches it, `"0"` when contact ends or the puck is destroyed during contact |
 | `hockey.player_contact_<i>` | `"1"` or `"0"` | Same, for puck `i >= 1`. Only present when `n_move_objects > 1` |
 | `hockey.n_pucks` | `"<int>"` | Once at spawn |
+| `hockey.contact_rule` | `"touch"` | Once at spawn. A contact starts when the solver touches the puck (`PlayerContactFlag.Touches`). Absent in recordings from builds before SCENE_MouseAR #122, where a contact started when PhysX opened a pair; the DJ phantom filter (#103) only runs on those. The key, not the recording date, tells the two apart |
 | `hockey.puck_cue` | `"pattern_id,spatial_freq,duty,contrast"`, pucks joined by `;` | Once at spawn, when `enable_puck_cue` |
 | `hockey.puck_gain` | `"base_gain,sigma"`, pucks joined by `;` | Once at spawn, when `enable_push_gain` |
 | `hockey.puck_band` | `"band_min,band_max"`, pucks joined by `;` | Once at spawn, when `band_max > 0` |
 | `hockey.puck_roles` | `"0,1"` — role per puck in spawn order | Once at spawn, only when `n_move_objects > 1` |
-| `hockey.push_gain` | `"puck_index,push_index,sampled_gain"` | Each contact **rising** edge — the gain drawn for this push, which is when it is sampled |
+| `hockey.push_gain` | `"puck_index,push_index,sampled_gain"` | Each contact **rising** edge — the gain for this push. With `push_gain_resample` it was drawn when the collision pair opened, which can be steps before the touch |
 | `hockey.push_contact` | `"puck_index,push_index,impulse,duration"` | Each contact **falling** edge — the completed contact's totals. `impulse` is the **pre-κ** increment the animal delivered, so it is comparable across pucks of different gain. This is the probe/commit evidence; Unity does not threshold it |
+| `hockey.puck_freeze_armed` | `"puck_index,minimum_hold_ms"` | At spawn on trials assigned a freeze |
+| `hockey.puck_freeze_start` / `hockey.puck_freeze_end` | `"puck_index,unity_fixed_time_s"` | When the freeze takes effect and when normal motion is restored |
 | `hockey.trial_outcome` | `"band_hit"`, `"goal_scored"`, `"overshoot"`, `"timeout"`, `"no_contact"` | Episode end |
 | `hockey.final_displacement` | `"net,path"` | Episode end |
 
@@ -416,6 +444,12 @@ otherwise be lost.
 
 Emitting `hockey.trial_outcome` explicitly means the analysis never has to infer success or
 failure from the reward stream.
+
+Freeze keys have a slot suffix (e.g. `hockey.puck_freeze_start_1`) for slots above 0. They
+are saved in the raw KV event log. A trial may end after arming and before contact, or
+after freeze onset and before release. The end event records a release during a live trial.
+The payload time is Unity simulation time. For alignment to neural recordings, use the
+recorded KV event step on the task clock, and measure display timing separately.
 
 **Schema stability.** Every multi-puck extension was chosen to leave the single-puck payloads
 byte-identical:
@@ -433,6 +467,54 @@ byte-identical:
   multi-puck session never corrupts that stream.
 
 `hockey.player_contact` is sent only on state changes (not every frame). If the puck is destroyed while contact is active, a final `"0"` is synthesised in the next `FixedUpdate` to ensure Python always sees a clean contact-end. Python receives the event via `UnityAgentTask._on_kv_events()` → `on_player_contact(contact: bool)`.
+
+A contact starts at the first physics step the solver applies an impulse between the avatar
+and the puck, and ends when the collision pair closes. `PlayerContactFlag` is the only place
+that decides this; `PushGain` counts pushes and draws per-push gains off its
+`PlayerCollision` / `ContactEnded` events, so `PushCount` and the reported edges cannot
+disagree. The avatar's rigidbody uses
+ContinuousSpeculative detection, so PhysX opens a pair (and raises `OnCollisionEnter`) as soon
+as the avatar *could* reach the puck within a step, often 1.3-1.5 u away, and such a pair
+often closes without touching. In builds before #122 (recordings without `hockey.contact_rule`) those pairs counted as contacts: they set
+`EverContacted` (starting the interaction budget and turning a never-touched trial into a
+`timeout`), fired the contact vibration, added `player_contact` / `push_gain` / `push_contact`
+edges and incremented `PushCount`. In recordings from before the fix they are the
+`push_contact` records with zero impulse (two thirds of all contact onsets in a replay of 12
+Tick trials). Zero impulse is not proof of a phantom on its own: `impulse` counts only outward
+velocity gain, so a touch on a puck already sliding away reports zero too (3 of 98 onsets in
+the same replay after the fix). Recordings with the fix carry `hockey.contact_rule = "touch"`,
+and the DJ phantom filter (#103) leaves them alone.
+
+### Puck path-deviation probe
+
+Select `taskCPathDeviation` to run the Task C size–gain and texture rules with an independent
+release-direction draw. After trial 1 the weights are 80% at 0°, 10% at +30° and 10% at −30°.
+Trial 1 is a tracked 0° control. The existing 10% size–gain reversal can coincide with the
+turn on about 2% of trials, for about 28% with either assignment. Edit the weights and signed
+angles in `puck_path_deviation_probe` in `rules.lib.toml` to change the allocation.
+
+The spawner reads `hockeyFloor.enable_puck_path_deviation`, `hockeyFloor.puck_path_deviation_deg`
+and `hockeyFloor.puck_path_deviation_index` at spawn. The default profile setting is disabled.
+Task B can use the same rule and settings with either zero-based spawn slot. For a role-specific
+probe, set the slot in the rule that assigns the roles. The displacement criterion still uses
+the actual puck trajectory, so a turn can affect success or wall encounters.
+
+An armed puck waits for the end of the first player contact (from the touch, as above) with
+outward push impulse and at least 0.1 u/s of outward-moving planar velocity. A contact that
+started with a rebound or included a wall clamp or a planar collision with the environment or
+another puck is skipped.
+At the following physics step Unity rotates the planar velocity once, preserving speed and
+vertical velocity. It clamps angles to ±90°. Positive angles turn +Z toward +X. A 0° control
+uses the same eligibility rule and leaves the velocity untouched.
+
+| KV key | Payload | When |
+| --- | --- | --- |
+| `hockey.puck_path_deviation_armed` | `puck_index,armed_deg` | Spawn |
+| `hockey.puck_path_deviation_release` | `puck_index,push_index,unity_fixed_time_s,x,z,vx_before,vz_before,vx_after,vz_after` | Application step, including 0° controls |
+
+Slot 0 uses the bare keys. Higher slots have a suffix such as `_1`. The push index starts at 1.
+The fixed clock marks the velocity write before integration. Measure the latency to the
+displayed trajectory in rig playback before aligning to neural data.
 
 ### Where the goal-free telemetry lands in DataJoint
 

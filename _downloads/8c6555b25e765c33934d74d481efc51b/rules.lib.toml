@@ -438,6 +438,28 @@ value  = 2.42
 target = "unity.kv.hockeyFloor.push_gain"
 value  = 3.0
 
+# An independent Task C probe draw. The no-freeze case clears the previous trial's setting.
+# 1 s minimum: long enough to block interaction for an observable time, not one brief push.
+# Unity holds on while the avatar stays in contact, up to 5 s past it (PushGain).
+[rules_lib.puck_freeze_probe]
+op = "scenario_choice"
+every = "episode:1"
+
+[[rules_lib.puck_freeze_probe.scenarios]]
+label = "puck_freeze_control"
+weight = 0.90
+[[rules_lib.puck_freeze_probe.scenarios.params]]
+target = "unity.kv.hockeyFloor.puck_freeze_ms"
+value = 0
+
+[[rules_lib.puck_freeze_probe.scenarios]]
+label = "puck_freeze"
+weight = 0.10
+[[rules_lib.puck_freeze_probe.scenarios.params]]
+target = "unity.kv.hockeyFloor.puck_freeze_ms"
+value = 1000
+
+
 # --- size_gain_map_b: small puck -> HIGH gain. THIS IS THE MAPPING THE MAIN COHORT RUNS -------
 [rules_lib.size_gain_map_b]
 op            = "scenario_choice"
@@ -486,6 +508,33 @@ value  = 2.42
 [[rules_lib.size_gain_map_b.scenarios.params]]
 target = "unity.kv.hockeyFloor.push_gain"
 value  = 9.0
+
+# Independent of the texture and size/gain draws. Zero clears the previous turn.
+[rules_lib.puck_path_deviation_probe]
+op = "scenario_choice"
+every = "episode:1"
+
+[[rules_lib.puck_path_deviation_probe.scenarios]]
+label = "path_deviation_control"
+weight = 0.80
+[[rules_lib.puck_path_deviation_probe.scenarios.params]]
+target = "unity.kv.hockeyFloor.puck_path_deviation_deg"
+value = 0
+
+[[rules_lib.puck_path_deviation_probe.scenarios]]
+label = "path_deviation_positive"
+weight = 0.10
+[[rules_lib.puck_path_deviation_probe.scenarios.params]]
+target = "unity.kv.hockeyFloor.puck_path_deviation_deg"
+value = 30
+
+[[rules_lib.puck_path_deviation_probe.scenarios]]
+label = "path_deviation_negative"
+weight = 0.10
+[[rules_lib.puck_path_deviation_probe.scenarios.params]]
+target = "unity.kv.hockeyFloor.puck_path_deviation_deg"
+value = -30
+
 
 # --- Task C: hold the texture UNINFORMATIVE by redrawing it every trial -----------------------
 # Stripes or rings, drawn independently of the size->gain scenario, so the pattern predicts
