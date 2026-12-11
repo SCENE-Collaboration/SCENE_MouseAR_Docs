@@ -65,6 +65,7 @@ DJ_LAB=mathis-lab
 GUI=False
 EMAIL=False
 EMAIL_PER_SESSION=False
+EMAIL_SUBJECT_PATTERN=
 MYSQL_ROOT_PASSWORD=<mysql_root_password>
 DATABASE_MOUNT=/mnt/md0/mouse_hockey/database
 DATA_MOUNT=/mnt/md0/mouse_hockey/input_data
